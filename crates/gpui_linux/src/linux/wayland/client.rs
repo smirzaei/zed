@@ -2236,7 +2236,7 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for WaylandClientStatePtr {
                             state.compose_state = Some(compose);
                         }
                         let input = PlatformInput::KeyDown(KeyDownEvent {
-                            keystroke: keystroke.clone(),
+                            keystroke,
                             is_held: false,
                             prefer_character_input: false,
                         });
@@ -2250,11 +2250,6 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for WaylandClientStatePtr {
                         state
                             .loop_handle
                             .insert_source(Timer::from_duration(state.repeat.delay), {
-                                let input = PlatformInput::KeyDown(KeyDownEvent {
-                                    keystroke,
-                                    is_held: true,
-                                    prefer_character_input: false,
-                                });
                                 let this = this.clone();
                                 move |event_timestamp, _metadata, _| {
                                     let Some(client) = this.0.upgrade() else {
@@ -2271,9 +2266,12 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for WaylandClientStatePtr {
 
                                     let focused_window =
                                         state.keyboard_focused_window.as_ref().unwrap().clone();
+                                    let Some(repeat) = state.repeat_key_down(keycode) else {
+                                        return TimeoutAction::Drop;
+                                    };
 
                                     drop(state);
-                                    focused_window.handle_input(input.clone());
+                                    focused_window.handle_input(PlatformInput::KeyDown(repeat));
 
                                     // If the new scheduled time is in the past the event will repeat as soon as possible
                                     TimeoutAction::ToInstant(event_timestamp + repeat_interval)
@@ -3516,6 +3514,8 @@ mod tests {
         );
     }
 }
+
+mod repeat;
 
 #[cfg(test)]
 mod keyboard_tests;

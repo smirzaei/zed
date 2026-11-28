@@ -229,3 +229,41 @@ fn keymap_that_fails_to_load_keeps_the_previous_keymap() {
         compose_before,
     );
 }
+
+fn modifiers_event(mods_depressed: u32) -> wl_keyboard::Event {
+    wl_keyboard::Event::Modifiers {
+        serial: 0,
+        mods_depressed,
+        mods_latched: 0,
+        mods_locked: 0,
+        group: 0,
+    }
+}
+
+fn repeat_of(test: &TestClient, keycode: Keycode) -> KeyDownEvent {
+    test.state
+        .borrow()
+        .repeat_key_down(keycode)
+        .expect("a repeat needs a keymap")
+}
+
+#[test]
+fn repeat_follows_modifiers_changed_during_it() {
+    let mut test = TestClient::new();
+    test.send(keymap_event(&german_keymap_text()));
+    // Keycode 38 is the A key.
+    let keycode = Keycode::from(38u32);
+
+    // Shift is modifier index 0.
+    test.send(modifiers_event(1));
+    let repeat = repeat_of(&test, keycode);
+    assert!(repeat.is_held);
+    assert!(repeat.keystroke.modifiers.shift);
+    assert_eq!(repeat.keystroke.key_char.as_deref(), Some("A"));
+
+    test.send(modifiers_event(0));
+    let repeat = repeat_of(&test, keycode);
+    assert!(repeat.is_held);
+    assert!(!repeat.keystroke.modifiers.shift);
+    assert_eq!(repeat.keystroke.key_char.as_deref(), Some("a"));
+}
