@@ -44,7 +44,7 @@ use super::{
     ButtonOrScroll, ScrollDirection, X11Display, X11WindowStatePtr, XcbAtoms, XimCallbackEvent,
     XimHandler, button_or_scroll_from_event_detail, check_reply,
     clipboard::{self, Clipboard},
-    get_reply, get_valuator_axis_index, handle_connection_error, modifiers_from_state,
+    get_reply, get_valuator_axis_index, handle_connection_error, key_release, modifiers_from_state,
     pressed_button_from_mask, xcb_flush,
 };
 
@@ -684,7 +684,7 @@ impl X11Client {
                                     events.push(last_keymap_change_event);
                                 }
 
-                                last_key_release = Some(event);
+                                key_release::hold(&mut last_key_release, event, &mut events);
                             }
                             Event::KeyPress(key_press) => {
                                 if let Some(last_keymap_change_event) =
