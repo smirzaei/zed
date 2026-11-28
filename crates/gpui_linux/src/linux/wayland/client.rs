@@ -2069,6 +2069,10 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for WaylandClientStatePtr {
                     log::error!("Received keymap format {:?}, expected XkbV1", format);
                     return;
                 }
+                if size == 0 {
+                    log::error!("Received an empty Wayland keymap");
+                    return;
+                }
                 let xkb_context = match new_xkb_context() {
                     Ok(context) => context,
                     Err(error) => {
@@ -2086,7 +2090,10 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for WaylandClientStatePtr {
                     )
                     .log_err()
                     .flatten()
-                    .expect("Failed to create keymap")
+                };
+                let Some(keymap) = keymap else {
+                    log::error!("Failed to create Wayland keymap");
+                    return;
                 };
                 state.keymap_state = Some(xkb::State::new(&keymap));
                 state.compose_state = get_xkb_compose_state(&xkb_context);
