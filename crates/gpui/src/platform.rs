@@ -2610,6 +2610,11 @@ pub struct WindowOptions {
     /// - `Some(WindowBounds)`: Open a window with corresponding state and its restore size.
     pub window_bounds: Option<WindowBounds>,
 
+    /// Preferred initial geometry size on Wayland, in logical pixels. This only applies to normal
+    /// windows opening in windowed mode. If the compositor leaves both dimensions to the app and
+    /// provides recommended bounds, GPUI uses the preferred size, capped by those bounds.
+    pub wayland_preferred_window_size: Option<Size<Pixels>>,
+
     /// The titlebar configuration of the window
     pub titlebar: Option<TitlebarOptions>,
 
@@ -2703,6 +2708,8 @@ pub struct WindowOptions {
 #[allow(missing_docs)]
 pub struct WindowParams {
     pub bounds: Bounds<Pixels>,
+
+    pub wayland_preferred_window_size: Option<Size<Pixels>>,
 
     /// The titlebar configuration of the window
     #[cfg_attr(feature = "wayland", allow(dead_code))]
@@ -2798,6 +2805,7 @@ impl Default for WindowOptions {
     fn default() -> Self {
         Self {
             window_bounds: None,
+            wayland_preferred_window_size: None,
             titlebar: Some(TitlebarOptions {
                 title: Default::default(),
                 appears_transparent: Default::default(),

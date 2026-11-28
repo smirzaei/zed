@@ -1646,6 +1646,7 @@ impl Window {
     ) -> Result<Self> {
         let WindowOptions {
             window_bounds,
+            wayland_preferred_window_size,
             titlebar,
             focus,
             show,
@@ -1678,10 +1679,14 @@ impl Window {
             .and_then(|titlebar| titlebar.title.clone());
 
         let window_bounds = window_bounds.unwrap_or_else(|| default_bounds(display_id, cx));
+        let wayland_preferred_window_size = wayland_preferred_window_size.filter(|_| {
+            kind == crate::WindowKind::Normal && matches!(window_bounds, WindowBounds::Windowed(_))
+        });
         let mut platform_window = cx.platform.open_window(
             handle,
             WindowParams {
                 bounds: window_bounds.get_bounds(),
+                wayland_preferred_window_size,
                 titlebar,
                 kind,
                 is_movable,

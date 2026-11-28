@@ -47,6 +47,9 @@ use gpui::{
 };
 use gpui_wgpu::{CompositorGpuHint, WgpuRenderer, WgpuSurfaceConfig, wgpu};
 
+mod startup_size;
+use startup_size::StartupSize;
+
 #[derive(Default)]
 pub(crate) struct Callbacks {
     request_frame: Option<Box<dyn FnMut(RequestFrameOptions)>>,
@@ -136,6 +139,7 @@ pub struct WaylandWindowState {
     redraw_requested: bool,
     presentation: PresentationState,
     pending_frame_callback: Option<wl_callback::WlCallback>,
+    startup_size: Option<StartupSize>,
     in_progress_configure: Option<InProgressConfigure>,
     resize_throttle: bool,
     in_progress_window_controls: Option<WindowControls>,
@@ -630,6 +634,7 @@ impl WaylandWindowState {
             visibility: WindowVisibility::Visible,
             tiling: Tiling::default(),
             window_bounds: options.bounds,
+            startup_size: options.wayland_preferred_window_size.map(StartupSize::new),
             in_progress_configure: None,
             resize_throttle: false,
             client,
@@ -1111,6 +1116,7 @@ impl WaylandWindowStatePtr {
             }
             {
                 let mut state = self.state.borrow_mut();
+                state.startup_size = None;
 
                 if let Some(mut configure) = state.in_progress_configure.take() {
                     let got_unmaximized = state.maximized && !configure.maximized;
@@ -1224,6 +1230,12 @@ impl WaylandWindowStatePtr {
 
     pub fn handle_toplevel_event(&self, event: xdg_toplevel::Event) -> bool {
         match event {
+            xdg_toplevel::Event::ConfigureBounds { width, height } => {
+                if let Some(startup_size) = &mut self.state.borrow_mut().startup_size {
+                    startup_size.set_bounds(width, height);
+                }
+                false
+            }
             xdg_toplevel::Event::Configure {
                 width,
                 height,
@@ -1276,6 +1288,12 @@ impl WaylandWindowStatePtr {
                 }
 
                 let mut state = self.state.borrow_mut();
+                let size = size.or_else(|| {
+                    if width != 0 || height != 0 || resizing || tiling != Tiling::default() {
+                        return None;
+                    }
+                    state.startup_size.as_ref()?.fit()
+                });
                 state.in_progress_configure = Some(InProgressConfigure {
                     size,
                     fullscreen,
