@@ -3,9 +3,12 @@ use std::default::Default;
 use x11rb::protocol::{Event, xproto};
 use xim::{AHashMap, AttributeName, Client, ClientError, ClientHandler, InputStyle};
 
+mod preedit;
+pub use preedit::XimPreedit;
+
 pub enum XimCallbackEvent {
     XimXEvent(x11rb::protocol::Event),
-    XimPreeditEvent(xproto::Window, String),
+    XimPreeditEvent(xproto::Window, XimPreedit),
     XimCommitEvent(xproto::Window, String),
 }
 
@@ -110,7 +113,7 @@ impl<C: Client<XEvent = xproto::KeyPressEvent>> ClientHandler<C> for XimHandler 
         _client: &mut C,
         _input_method_id: u16,
         _input_context_id: u16,
-        _caret: i32,
+        caret: i32,
         _chg_first: i32,
         _chg_len: i32,
         _status: xim::PreeditDrawStatus,
@@ -126,7 +129,7 @@ impl<C: Client<XEvent = xproto::KeyPressEvent>> ClientHandler<C> for XimHandler 
         // Currently there's no way to support these.
         self.last_callback_event = Some(XimCallbackEvent::XimPreeditEvent(
             self.window,
-            String::from(preedit_string),
+            XimPreedit::new(String::from(preedit_string), caret),
         ));
         Ok(())
     }
