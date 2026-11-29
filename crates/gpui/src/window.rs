@@ -71,6 +71,7 @@ pub(crate) mod a11y;
 mod app_sprite;
 #[cfg(any(test, feature = "test-support"))]
 mod painted;
+mod presses;
 mod prompts;
 
 pub use a11y::A11ySubtreeBuilder;
@@ -79,6 +80,7 @@ pub use app_sprite::AppSpriteKey;
 use self::a11y::A11y;
 #[cfg(not(target_family = "wasm"))]
 use self::a11y::ROOT_NODE_ID;
+use self::presses::Presses;
 use crate::util::{
     atomic_incr_if_not_zero, ceil_to_device_pixel, floor_to_device_pixel, round_half_toward_zero,
     round_half_toward_zero_f64, round_stroke_to_device_pixel, round_to_device_pixel,
@@ -1298,6 +1300,7 @@ pub struct Window {
     /// Incremented every time focus moves. Used to invalidate a
     /// pending keyboard activation state when focus changes.
     pub(crate) focus_generation: u64,
+    pub(crate) presses: Presses,
     pending_input: Option<PendingInput>,
     pending_modifier: ModifierState,
     pub(crate) pending_input_observers: SingleSubscriberSet<AnyObserver>,
@@ -2425,6 +2428,7 @@ impl Window {
             focus: None,
             focus_enabled: true,
             focus_generation: 0,
+            presses: Presses::default(),
             pending_input: None,
             pending_modifier: ModifierState::default(),
             pending_input_observers: SingleSubscriberSet::new(),
@@ -6256,6 +6260,11 @@ impl Window {
         }
 
         self.rendered_frame.mouse_listeners = mouse_listeners;
+        // End every press, and redraw if an element missed the release, so it
+        // loses its pressed style.
+        if event.is::<MouseUpEvent>() && self.presses.end() {
+            self.refresh();
+        }
 
         if cx.has_active_drag() {
             if event.is::<MouseMoveEvent>() {

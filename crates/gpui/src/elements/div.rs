@@ -3024,6 +3024,7 @@ impl Interactivity {
                             && hitbox.is_hovered(window)
                         {
                             *pending_mouse_down.borrow_mut() = Some(event.clone());
+                            window.presses.push_mouse_down(pending_mouse_down.clone());
                             window.refresh();
                         }
                     }
@@ -3149,6 +3150,8 @@ impl Interactivity {
                         // so that it happens even if another event handler stops
                         // propagation.
                         DispatchPhase::Capture => {
+                            // A click that an earlier release's bubble phase never reached.
+                            captured_mouse_down = None;
                             let mut pending_mouse_down = pending_mouse_down.borrow_mut();
                             if pending_mouse_down.is_some() && hitbox.is_hovered(window) {
                                 captured_mouse_down = pending_mouse_down.take();
@@ -3324,6 +3327,7 @@ impl Interactivity {
                                 group: group_hovered,
                                 element: element_hovered,
                             };
+                            window.presses.push_clicked_state(active_state.clone());
                             window.refresh();
                         }
                     }
@@ -4507,6 +4511,8 @@ mod tests {
         MouseMoveEvent, TestAppContext, TouchEvent, TouchId, canvas, util::FluentBuilder as _,
     };
     use std::{cell::Cell, rc::Weak};
+
+    mod missed_release;
 
     struct GroupHoverTestView {
         render_count: Rc<Cell<usize>>,
