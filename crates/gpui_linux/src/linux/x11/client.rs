@@ -937,10 +937,11 @@ impl X11Client {
                             state.xdnd_state.other_window,
                         );
                     } else {
-                        if let Some(atom) = [arg2, arg3, arg4]
-                            .into_iter()
-                            .find(|atom| xdnd_is_atom_supported(*atom, &state.atoms))
-                        {
+                        if let Some(atom) = drag::preferred_type(
+                            [arg2, arg3, arg4],
+                            state.atoms.TextUriList,
+                            |atom| xdnd_is_atom_supported(atom, &state.atoms),
+                        ) {
                             state.xdnd_state.drag_type = atom;
                         }
                     }
@@ -2408,10 +2409,10 @@ fn xdnd_get_supported_atom(
     .log_with_level(Level::Warn)
         && let Some(atoms) = reply.value32()
     {
-        for atom in atoms {
-            if xdnd_is_atom_supported(atom, supported_atoms) {
-                return atom;
-            }
+        if let Some(atom) = drag::preferred_type(atoms, supported_atoms.TextUriList, |atom| {
+            xdnd_is_atom_supported(atom, supported_atoms)
+        }) {
+            return atom;
         }
     }
     0
