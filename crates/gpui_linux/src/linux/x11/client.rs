@@ -8,9 +8,7 @@ use collections::HashMap;
 use core::str;
 use gpui::{Capslock, GraphicalEnvironment};
 use gpui_util::ResultExt as _;
-use http_client::Url;
 use log::Level;
-use smallvec::SmallVec;
 use std::{
     cell::{RefCell, RefMut},
     collections::{BTreeMap, HashSet},
@@ -44,8 +42,8 @@ use super::{
     ButtonOrScroll, ScrollDirection, X11Display, X11WindowStatePtr, XcbAtoms, XimCallbackEvent,
     XimHandler, XimPreedit, button_or_scroll_from_event_detail, check_reply,
     clipboard::{self, Clipboard},
-    get_reply, get_valuator_axis_index, handle_connection_error, key_release, modifiers_from_state,
-    pressed_button_from_mask, xcb_flush,
+    drag, get_reply, get_valuator_axis_index, handle_connection_error, key_release,
+    modifiers_from_state, pressed_button_from_mask, xcb_flush,
 };
 
 use crate::linux::{
@@ -1010,33 +1008,28 @@ impl X11Client {
                         state.atoms.XDND_DATA,
                         AtomEnum::ANY,
                         0,
-                        1024,
+                        drag::MAX_FILE_LIST_WORDS,
                     ),
                 )
                 .log_err();
                 let Some(reply) = reply else {
                     return Some(());
                 };
-                if let Ok(file_list) = str::from_utf8(&reply.value) {
-                    let paths: SmallVec<[_; 2]> = file_list
-                        .lines()
-                        .filter_map(|path| Url::parse(path).log_err())
-                        .filter_map(|url| match url.to_file_path() {
-                            Ok(url) => Some(url),
-                            Err(()) => {
-                                log::error!("Failed turn {url:?} into a file path");
-                                None
-                            }
-                        })
-                        .collect();
-                    let input = PlatformInput::FileDrop(FileDropEvent::Entered {
-                        position: state.xdnd_state.position,
-                        paths: gpui::ExternalPaths(paths),
-                    });
+                let incremental = reply.type_ == state.atoms.INCR;
+                let Some(paths) = drag::file_list(&reply.value, reply.bytes_after, incremental)
+                else {
+                    // Asking again at each move would only read and refuse the list again.
                     drop(state);
-                    window.handle_input(input);
                     self.0.borrow_mut().xdnd_state.retrieved = true;
-                }
+                    return Some(());
+                };
+                let input = PlatformInput::FileDrop(FileDropEvent::Entered {
+                    position: state.xdnd_state.position,
+                    paths,
+                });
+                drop(state);
+                window.handle_input(input);
+                self.0.borrow_mut().xdnd_state.retrieved = true;
             }
             Event::ConfigureNotify(event) => {
                 let bounds = Bounds {

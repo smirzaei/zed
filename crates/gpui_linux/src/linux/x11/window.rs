@@ -49,6 +49,7 @@ x11rb::atom_manager! {
         XdndFinished,
         XdndTypeList,
         XdndActionCopy,
+        INCR,
         TextUriList: b"text/uri-list",
         UTF8_STRING,
         TEXT,

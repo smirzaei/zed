@@ -1,6 +1,7 @@
 mod client;
 mod clipboard;
 mod display;
+mod drag;
 mod event;
 mod key_release;
 mod key_route;
