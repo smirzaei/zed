@@ -51,6 +51,7 @@ use gpui::{ClipboardItem, Image, ImageFormat, hash};
 use strum::IntoEnumIterator;
 
 mod files;
+mod order;
 
 type Result<T, E = Error> = std::result::Result<T, E>;
 
@@ -1039,11 +1040,9 @@ impl Clipboard {
             self.inner.atoms.TEXT_MIME_UNKNOWN,
         ];
 
-        // image formats first, as they are more specific, and read will return the first
-        // format that the contents can be converted to
-        let mut format_atoms = Vec::with_capacity(image_entries.len() + text_format_atoms.len());
-        format_atoms.extend(image_entries.iter().map(|(atom, _)| *atom));
-        format_atoms.extend_from_slice(text_format_atoms);
+        // read will return the first format that the contents can be converted to
+        let images = image_entries.iter().map(|(atom, _)| *atom);
+        let format_atoms = order::read_order(text_format_atoms, images);
 
         let result = self.inner.read(&format_atoms, selection)?;
 
