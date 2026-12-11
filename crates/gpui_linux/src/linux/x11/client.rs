@@ -12,6 +12,7 @@ use log::Level;
 use std::{
     cell::{RefCell, RefMut},
     collections::{BTreeMap, HashSet},
+    mem,
     ops::Deref,
     path::PathBuf,
     rc::{Rc, Weak},
@@ -154,6 +155,8 @@ pub struct Xdnd {
     other_window: xproto::Window,
     drag_type: u32,
     retrieved: bool,
+    /// Whether the conversion of the drag's file list was asked for and its reply is awaited.
+    file_list_awaited: bool,
     position: Point<Pixels>,
 }
 
@@ -961,7 +964,7 @@ impl X11Client {
                             drag::position(pos.win_x, pos.win_y, state.scale_factor);
                     }
                     if !state.xdnd_state.retrieved {
-                        check_reply(
+                        let asked = check_reply(
                             || "Failed to convert selection for drag and drop",
                             state.xcb_connection.convert_selection(
                                 event.window,
@@ -972,6 +975,7 @@ impl X11Client {
                             ),
                         )
                         .log_err();
+                        state.xdnd_state.file_list_awaited |= asked.is_some();
                     }
                     xdnd_send_status(
                         &state.xcb_connection,
@@ -1000,7 +1004,17 @@ impl X11Client {
             }
             Event::SelectionNotify(event) => {
                 let window = self.get_window(event.requestor)?;
-                let state = self.0.borrow_mut();
+                let mut state = self.0.borrow_mut();
+                if !mem::take(&mut state.xdnd_state.file_list_awaited) {
+                    return Some(());
+                }
+                if event.property == u32::from(AtomEnum::NONE) {
+                    // The source can't give the list. The property still holds the one it gave
+                    // for an earlier drag.
+                    drop(state);
+                    self.0.borrow_mut().xdnd_state.retrieved = true;
+                    return Some(());
+                }
                 let reply = get_reply(
                     || "Failed to get XDND_DATA",
                     state.xcb_connection.get_property(
