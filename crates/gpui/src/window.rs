@@ -69,6 +69,8 @@ use uuid::Uuid;
 
 pub(crate) mod a11y;
 mod app_sprite;
+#[cfg(test)]
+mod file_drops;
 #[cfg(any(test, feature = "test-support"))]
 mod painted;
 mod presses;
@@ -5885,7 +5887,11 @@ impl Window {
         let old_modality = self.last_input_modality;
         self.last_input_modality = match &event {
             PlatformInput::KeyDown(_) => InputModality::Keyboard,
-            PlatformInput::MouseMove(_) | PlatformInput::MouseDown(_) => InputModality::Mouse,
+            // A drag from another app sends no mouse event of its own, though it moves the
+            // pointer over the window.
+            PlatformInput::MouseMove(_)
+            | PlatformInput::MouseDown(_)
+            | PlatformInput::FileDrop(_) => InputModality::Mouse,
             PlatformInput::Touch(_) => InputModality::Touch,
             _ => self.last_input_modality,
         };
