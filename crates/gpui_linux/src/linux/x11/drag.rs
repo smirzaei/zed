@@ -1,6 +1,6 @@
 use core::str;
 
-use gpui::ExternalPaths;
+use gpui::{ExternalPaths, Pixels, Point, px};
 use gpui_util::ResultExt as _;
 
 use crate::linux::uri_list;
@@ -36,11 +36,22 @@ pub(super) fn file_list(
     uri_list::files(list)
 }
 
+/// The pointer position in logical pixels, from `win_x` and `win_y`, which the X server gives in
+/// the window's device pixels, at `scale_factor` device pixels to a logical one.
+pub(super) fn position(win_x: i16, win_y: i16, scale_factor: f32) -> Point<Pixels> {
+    Point::new(
+        px(f32::from(win_x) / scale_factor),
+        px(f32::from(win_y) / scale_factor),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
 
-    use super::file_list;
+    use gpui::{point, px};
+
+    use super::{file_list, position};
 
     #[test]
     fn a_list_read_whole_names_its_files() {
@@ -80,5 +91,12 @@ mod tests {
     #[test]
     fn a_list_that_is_no_text_is_refused() {
         assert!(file_list(&[0xff, 0xfe], 0, false).is_none());
+    }
+
+    #[test]
+    fn a_position_is_in_logical_pixels_at_any_scale() {
+        assert_eq!(position(300, 120, 1.), point(px(300.), px(120.)));
+        assert_eq!(position(300, 120, 2.), point(px(150.), px(60.)));
+        assert_eq!(position(-6, 3, 1.5), point(px(-4.), px(2.)));
     }
 }
